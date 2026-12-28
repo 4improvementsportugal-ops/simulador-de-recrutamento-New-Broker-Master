@@ -229,6 +229,23 @@ input[type=range]{width:100%;accent-color:var(--principal)}
 
 </style>
 <script>
+/* Origem do anúncio (Meta): lê ad_id, adset_id, campaign_id e utm_* do endereço e guarda-os durante a visita,
+   para seguirem no webhook. Parâmetros de URL no anúncio: ad_id={{ad.id}}&adset_id={{adset.id}}&campaign_id={{campaign.id}} */
+window.ORIGEM_ANUNCIO = (function(){
+  var CHAVES = ['ad_id','adset_id','campaign_id','utm_source','utm_medium','utm_campaign','utm_content','utm_term'];
+  var guardado = {}, novo = {}, veio = false, r = {};
+  try { guardado = JSON.parse(sessionStorage.getItem('origem_anuncio') || '{}') || {}; } catch(e){}
+  try {
+    var q = new URLSearchParams(window.location.search);
+    CHAVES.forEach(function(k){ var v = (q.get(k) || '').trim().slice(0,200); if (v && v.indexOf('{{') < 0){ novo[k] = v; veio = true; } });
+  } catch(e){}
+  if (veio){ guardado = novo; try { sessionStorage.setItem('origem_anuncio', JSON.stringify(novo)); } catch(e){} }
+  CHAVES.forEach(function(k){ r[k] = String(guardado[k] || ''); });
+  if (!r.ad_id && /^\d{15,20}$/.test(r.utm_content)) r.ad_id = r.utm_content;
+  return r;
+})();
+</script>
+<script>
 var PIXEL_ID    = '1388580956148017';
 var WEBHOOK_URL = 'https://services.leadconnectorhq.com/hooks/GDVviUEQV7vi5vKVVdyV/webhook-trigger/bK3P3U3tEis1xWVuF93O';
 var ORIGEM      = 'Master Business Check-Up NewBroker';
@@ -302,7 +319,7 @@ function validarAtual(){
 function avancar(){if(aEnviar)return;if(!validarAtual())return;if(passo<totalPassos){passo++;atualizarUI();window.scrollTo({top:document.getElementById('quiz-zona').offsetTop-10,behavior:'smooth'});return}finalizar()}
 function voltar(){if(passo===1||aEnviar)return;passo--;atualizarUI();window.scrollTo({top:document.getElementById('quiz-zona').offsetTop-10,behavior:'smooth'})}
 function calcularDiagnostico(){return{principais:(A.limitacoes||[]).slice(0,2),disponibilidade:A.disponibilidade}}
-function enviarWebhook(tel,first,last,D,eventId){var payload={name:A.nome,first_name:first,last_name:last,phone:tel,email:A.email,timestamp:new Date().toISOString(),origem:ORIGEM,pagina_url:window.location.href,event_id:eventId,consentimento_rgpd:A.rgpd?'Sim':'Não',tempo_no_imobiliario:A.experiencia,producao_comissoes_12_meses:A.producao,situacao_profissional_atual:A.situacao,limitacoes_atuais:A.limitacoes.join(' | '),disponibilidade_para_mudar:A.disponibilidade,principais_limitacoes:D.principais.join(' | '),raw:JSON.parse(JSON.stringify(A))};if(!WEBHOOK_ATIVO){console.log('[MODO DEMO] Payload:',payload);return}fetch(WEBHOOK_URL,{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify(payload)}).catch(function(e){console.error('Falha no webhook:',e)})}
+function enviarWebhook(tel,first,last,D,eventId){var payload={name:A.nome,first_name:first,last_name:last,phone:tel,email:A.email,timestamp:new Date().toISOString(),origem:ORIGEM,pagina_url:window.location.href,ad_id:ORIGEM_ANUNCIO.ad_id,adset_id:ORIGEM_ANUNCIO.adset_id,campaign_id:ORIGEM_ANUNCIO.campaign_id,utm_source:ORIGEM_ANUNCIO.utm_source,utm_medium:ORIGEM_ANUNCIO.utm_medium,utm_campaign:ORIGEM_ANUNCIO.utm_campaign,utm_content:ORIGEM_ANUNCIO.utm_content,utm_term:ORIGEM_ANUNCIO.utm_term,event_id:eventId,consentimento_rgpd:A.rgpd?'Sim':'Não',tempo_no_imobiliario:A.experiencia,producao_comissoes_12_meses:A.producao,situacao_profissional_atual:A.situacao,limitacoes_atuais:A.limitacoes.join(' | '),disponibilidade_para_mudar:A.disponibilidade,principais_limitacoes:D.principais.join(' | '),raw:JSON.parse(JSON.stringify(A))};if(!WEBHOOK_ATIVO){console.log('[MODO DEMO] Payload:',payload);return}fetch(WEBHOOK_URL,{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify(payload)}).catch(function(e){console.error('Falha no webhook:',e)})}
 function finalizar(){if(aEnviar)return;aEnviar=true;var b=qs('#btn-avancar');b.disabled=true;b.textContent='A preparar o teu resultado…';var D=calcularDiagnostico(),tel=normalizarTel(A.tel),parts=(A.nome||'').trim().split(/\s+/),first=parts[0]||'',last=parts.slice(1).join(' ')||'',eventId='lead-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);try{sessionStorage.setItem(CHAVE_UNICA,JSON.stringify({A:A,D:D,eventId:eventId,ts:Date.now()}))}catch(e){}if(PIXEL_ATIVO&&typeof fbq==='function'&&temConsentimento()){fbq('init',PIXEL_ID,{em:A.email,ph:tel,fn:first,ln:last});fbq('track','Lead',{content_name:'Master Business Check-Up',content_category:'Perfil de Recrutamento Imobiliário'},{eventID:eventId})}enviarWebhook(tel,first,last,D,eventId);var done=false,go=function(){if(done)return;done=true;window.location.href='resultado.html'};setTimeout(go,700);setTimeout(go,2200)}
 atualizarUI();
 </script></body></html>
